@@ -7,6 +7,7 @@ public final class ScreenTimeCoordinator {
     private let breakEnforcer: BreakEnforcer
     private let processController: ProcessController
     private let overlayController: OverlayController
+    private let colorFilterController: ColorFilterControlling
 
     private var timer: Timer?
     private var wasGameRunning: Bool = false
@@ -17,18 +18,21 @@ public final class ScreenTimeCoordinator {
         self.breakEnforcer = BreakEnforcer()
         self.processController = ProcessController()
         self.overlayController = OverlayController()
+        self.colorFilterController = SystemColorFilterController()
     }
 
     init(
         detector: GameDetector = GameDetector(),
         breakEnforcer: BreakEnforcer = BreakEnforcer(),
         processController: ProcessController = ProcessController(),
-        overlayController: OverlayController = OverlayController()
+        overlayController: OverlayController = OverlayController(),
+        colorFilterController: ColorFilterControlling = SystemColorFilterController()
     ) {
         self.detector = detector
         self.breakEnforcer = breakEnforcer
         self.processController = processController
         self.overlayController = overlayController
+        self.colorFilterController = colorFilterController
     }
 
     public func start() {
@@ -52,6 +56,7 @@ public final class ScreenTimeCoordinator {
         timer?.invalidate()
         timer = nil
         overlayController.hide()
+        colorFilterController.restoreOriginalState()
         Logger.log("service_stopped")
     }
 
@@ -80,6 +85,13 @@ public final class ScreenTimeCoordinator {
 
         logActivePlaytimeMilestoneIfNeeded()
         apply(decision: decision, currentGamePIDs: gamePIDs)
+        updateColorFilter(gameExists: gameExists, gameFrontmost: gameFrontmost)
+    }
+
+    private func updateColorFilter(gameExists: Bool, gameFrontmost: Bool) {
+        colorFilterController.setManagedGrayscaleActive(
+            gameExists && gameFrontmost && !breakEnforcer.isBreakActive
+        )
     }
 
     private func apply(decision: BreakDecision, currentGamePIDs: Set<pid_t>) {
